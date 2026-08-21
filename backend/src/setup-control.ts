@@ -241,10 +241,6 @@ async function setupControlDatabase() {
         ) ENGINE=InnoDB
       `);
 
-      /**
-       * Actualizar instalaciones anteriores.
-       */
-
       if (!(await columnExists(db, 'axiom_companies', 'country_code'))) {
         await db.query(`
           ALTER TABLE axiom_companies
@@ -572,15 +568,6 @@ async function setupControlDatabase() {
       // 12. PAISES INICIALES
       // ==========================================================
 
-      /**
-       * Importante:
-       * Aquí solo guardamos información estructural.
-       *
-       * NO estamos guardando tasas de IVA ni reglas fiscales
-       * porque esas reglas tendrán vigencia, excepciones y
-       * configuraciones propias.
-       */
-
       const countries = [
         ['VE', 'Venezuela', 'es', 'VES', 'RIF'],
         ['CO', 'Colombia', 'es', 'COP', 'NIT'],
@@ -706,7 +693,54 @@ async function setupControlDatabase() {
       }
 
       // ==========================================================
-      // 14. SUCURSAL PRINCIPAL DEV
+      // 14. COMPLETAR CONFIGURACION REGIONAL DE DEV
+      // ==========================================================
+
+      await db.query(
+        `
+        UPDATE axiom_companies
+        SET
+          country_code =
+            COALESCE(
+              country_code,
+              'VE'
+            ),
+
+          default_language_code =
+            COALESCE(
+              default_language_code,
+              'es'
+            ),
+
+          default_currency_code =
+            COALESCE(
+              default_currency_code,
+              'VES'
+            ),
+
+          reference_currency_code =
+            COALESCE(
+              reference_currency_code,
+              'USD'
+            ),
+
+          timezone =
+            COALESCE(
+              timezone,
+              'America/Caracas'
+            ),
+
+          updated_at = NOW()
+
+        WHERE id = ?
+        `,
+        [companyId],
+      );
+
+      console.log('Configuración regional DEV verificada.');
+
+      // ==========================================================
+      // 15. SUCURSAL PRINCIPAL DEV
       // ==========================================================
 
       await db.query(
@@ -755,6 +789,58 @@ async function setupControlDatabase() {
       );
 
       console.log('Sucursal principal DEV verificada.');
+
+      // ==========================================================
+      // 16. COMPLETAR CONFIGURACION REGIONAL DE MAIN
+      // ==========================================================
+
+      await db.query(
+        `
+        UPDATE axiom_branches
+        SET
+          country_code =
+            COALESCE(
+              country_code,
+              'VE'
+            ),
+
+          language_code =
+            COALESCE(
+              language_code,
+              'es'
+            ),
+
+          currency_code =
+            COALESCE(
+              currency_code,
+              'VES'
+            ),
+
+          reference_currency_code =
+            COALESCE(
+              reference_currency_code,
+              'USD'
+            ),
+
+          timezone =
+            COALESCE(
+              timezone,
+              'America/Caracas'
+            ),
+
+          updated_at = NOW()
+
+        WHERE company_id = ?
+          AND code = 'MAIN'
+        `,
+        [companyId],
+      );
+
+      console.log('Configuración regional MAIN verificada.');
+
+      // ==========================================================
+      // FINAL
+      // ==========================================================
 
       console.log('');
       console.log('========================================');
